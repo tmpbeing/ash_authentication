@@ -165,6 +165,25 @@ defmodule Example.User do
       change Example.GenericOAuth2Change
       change AshAuthentication.Strategy.OAuth2.IdentityChange
     end
+
+    create :register_with_steam do
+      argument :user_info, :map, allow_nil?: false
+      argument :oauth_tokens, :map, allow_nil?: false
+      upsert? true
+      upsert_identity :username
+
+      change AshAuthentication.GenerateTokenChange
+      change Example.GenericOAuth2Change
+      change AshAuthentication.Strategy.OAuth2.IdentityChange
+    end
+
+    read :sign_in_with_steam do
+      argument :user_info, :map, allow_nil?: false
+      argument :oauth_tokens, :map, allow_nil?: false
+      prepare AshAuthentication.Strategy.OAuth2.SignInPreparation
+
+      filter expr(username == get_path(^arg(:user_info), [:nickname]))
+    end
   end
 
   calculations do
@@ -324,6 +343,12 @@ defmodule Example.User do
         redirect_uri &get_config/2
         client_secret &get_config/2
         authorization_params scope: "openid profile email"
+        identity_resource Example.UserIdentity
+      end
+
+      steam do
+        api_key &get_config/2
+        redirect_uri &get_config/2
         identity_resource Example.UserIdentity
       end
     end

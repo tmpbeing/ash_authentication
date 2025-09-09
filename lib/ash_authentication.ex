@@ -124,7 +124,8 @@ defmodule AshAuthentication do
     AshAuthentication.Strategy.OAuth2,
     AshAuthentication.Strategy.Oidc,
     AshAuthentication.Strategy.Password,
-    AshAuthentication.Strategy.Slack
+    AshAuthentication.Strategy.Slack,
+    AshAuthentication.Strategy.Steam
   ]
 
   use Spark.Dsl.Extension,

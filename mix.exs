@@ -256,6 +256,7 @@ defmodule AshAuthentication.MixProject do
       "AshAuthentication.Strategy.Oidc",
       "AshAuthentication.Strategy.Password",
       "AshAuthentication.Strategy.Slack",
+      "AshAuthentication.Strategy.Steam",
       "AshAuthentication.TokenResource",
       "AshAuthentication.UserIdentity"
     ]
