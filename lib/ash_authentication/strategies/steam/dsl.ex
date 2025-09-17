@@ -28,7 +28,7 @@ defmodule AshAuthentication.Strategy.Steam.Dsl do
           doc: """
           Uniquely identifies the strategy.
           """,
-          default: true
+          default: :steam
         ],
         api_key: [
           type: secret_type,
@@ -39,7 +39,7 @@ defmodule AshAuthentication.Strategy.Steam.Dsl do
         redirect_uri: [
           type: secret_type,
           doc:
-            "The callback URI *base*. Not the whole URI back to the callback endpoint, but the URI to your `AuthPlug`. #{secret_doc}",
+            "The callback URI. Can be either a base URI (like 'https://my.app/') or a complete callback URL (like 'https://my.app/auth/steam/callback'). If a base URI is provided, '/user/steam/callback' will be appended. #{secret_doc}",
           required: true
         ],
         registration_enabled?: [
