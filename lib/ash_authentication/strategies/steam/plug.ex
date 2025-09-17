@@ -11,7 +11,7 @@ defmodule AshAuthentication.Strategy.Steam.Plug do
   import Plug.Conn
 
   @steam_openid_url "https://steamcommunity.com/openid/login"
-  @steam_openid_ns "https://specs.openid.net/auth/2.0"
+  @steam_openid_ns "http://specs.openid.net/auth/2.0"
   @steam_id_base "https://steamcommunity.com/openid/id/"
 
   @doc """
@@ -44,9 +44,6 @@ defmodule AshAuthentication.Strategy.Steam.Plug do
   """
   @spec callback(Conn.t(), Steam.t()) :: Conn.t()
   def callback(conn, strategy) do
-    require Logger
-    Logger.info("Steam callback received with params: #{inspect(conn.params)}")
-    
     with {:ok, session_key} <- session_key(strategy),
          session_data when is_map(session_data) <- get_session(conn, session_key),
          conn <- delete_session(conn, session_key),
@@ -104,11 +101,15 @@ defmodule AshAuthentication.Strategy.Steam.Plug do
   end
 
   defp build_openid_params(return_to, state) do
+    # Extract base URL for realm (Steam expects the base domain, not the full callback URL)
+    uri = URI.parse(return_to)
+    realm = "#{uri.scheme}://#{uri.host}#{if uri.port && uri.port not in [80, 443], do: ":#{uri.port}", else: ""}"
+    
     %{
       "openid.ns" => @steam_openid_ns,
       "openid.mode" => "checkid_setup",
       "openid.return_to" => "#{return_to}?state=#{state}",
-      "openid.realm" => return_to,
+      "openid.realm" => realm,
       "openid.identity" => "http://specs.openid.net/auth/2.0/identifier_select",
       "openid.claimed_id" => "http://specs.openid.net/auth/2.0/identifier_select"
     }
@@ -130,19 +131,13 @@ defmodule AshAuthentication.Strategy.Steam.Plug do
   end
 
   defp validate_openid_mode(params) do
-    require Logger
-    mode = params["openid.mode"]
-    Logger.info("Steam OpenID mode received: #{inspect(mode)}")
-    
-    case mode do
+    case params["openid.mode"] do
       "id_res" -> :ok
       "cancel" -> {:error, "Steam authentication was cancelled by user"}
       "error" -> 
         error_msg = params["openid.error"] || "Unknown Steam OpenID error"
-        Logger.error("Steam OpenID error: #{error_msg}")
-        Logger.error("Full Steam callback params: #{inspect(params)}")
         {:error, "Steam OpenID error: #{error_msg}"}
-      other -> {:error, "Invalid OpenID mode: #{inspect(other)}. Expected 'id_res' but got '#{other}'"}
+      other -> {:error, "Invalid OpenID mode: #{inspect(other)}"}
     end
   end
 
@@ -190,19 +185,13 @@ defmodule AshAuthentication.Strategy.Steam.Plug do
   end
 
   defp extract_steam_id(params) do
-    # Debug: Log all OpenID parameters to see what Steam is sending
-    require Logger
-    openid_params = Enum.filter(params, fn {key, _} -> String.starts_with?(key, "openid.") end)
-    Logger.info("Steam OpenID callback params: #{inspect(openid_params)}")
-    
     case params["openid.claimed_id"] do
       claimed_id when is_binary(claimed_id) ->
-        Logger.info("Found claimed_id: #{claimed_id}")
         if String.starts_with?(claimed_id, @steam_id_base) do
           steam_id = String.replace_prefix(claimed_id, @steam_id_base, "")
           {:ok, steam_id}
         else
-          {:error, "Invalid Steam claimed ID format - expected to start with #{@steam_id_base}, got: #{claimed_id}"}
+          {:error, "Invalid Steam claimed ID format"}
         end
 
       _ ->
